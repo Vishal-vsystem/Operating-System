@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LifePulse-OS v4.2-rt19 | ICU Central Telemetry & Real-Time Kernel Console</title>
+<style>
+  :root {
+    --bg-base: #070b12;
+    --bg-panel: #0d1420;
+    --bg-card: #111a29;
+    --bg-header: #0a101a;
+    --border: #1e2d42;
+    --border-bright: #2a4060;
+    --text-main: #e6edf7;
+    --text-muted: #8b9eb7;
+    --text-dim: #5c708a;
+    --ecg-green: #00e676;
+    --spo2-cyan: #00b0ff;
+    --abp-red: #ff5252;
+    --resp-amber: #ffab00;
+    --accent-blue: #2979ff;
+    --accent-purple: #7c4dff;
+    --mono: 'Consolas', 'JetBrains Mono', 'Courier New', monospace;
+    --sans: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background-color: var(--bg-base);
+    color: var(--text-main);
+    font-family: var(--sans);
+    font-size: 13px;
+    line-height: 1.35;
+    overflow: hidden;
+  }
+
+  /* TOP CLINICAL WORKSTATION BAR */
+  .top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--bg-header);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 18px;
+    min-height: 58px;
+  }
+  .brand-group {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .sys-badge {
+    background: #0b2948;
+    border: 1px solid #1e5a96;
+    color: #64b5f6;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 8px;
+    border-radius: 3px;
+    letter-spacing: 0.5px;
+  }
+  .brand-title {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    color: #ffffff;
+  }
+  .brand-sub {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .nav-tabs {
+    display: flex;
+    gap: 8px;
+  }
+  .nav-btn {
+    background: #101926;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 7px 14px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .nav-btn .mod-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 2px;
+    background: #1b283b;
+    color: #90caf9;
+  }
+  .nav-btn.active {
+    background: #132742;
+    border-color: #2979ff;
+    color: #ffffff;
+    box-shadow: 0 0 10px rgba(41, 121, 255, 0.25);
+  }
+  .nav-btn.active .mod-tag {
+    background: #2979ff;
+    color: #ffffff;
+  }
+
+  .status-cluster {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+  .status-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(0, 230, 118, 0.1);
+    border: 1px solid rgba(0, 230, 118, 0.4);
+    color: var(--ecg-green);
+    padding: 4px 10px;
+    border-radius: 3px;
+    font-weight: 700;
+  }
+  .pulse-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ecg-green);
+    box-shadow: 0 0 6px var(--ecg-green);
+  }
+
+  /* MAIN CONTAINER */
+  .workspace {
+    padding: 12px 18px;
+    max-width: 1920px;
+    margin: 0 auto;
+  }
+  .module-view { display: none; }
+  .module-view.active { display: block; }
+
+  /* KPI METRIC STRIP */
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .kpi-card {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-top: 2px solid var(--accent-blue);
+    border-radius: 4px;
+    padding: 10px 14px;
+  }
+  .kpi-card.green-top { border-top-color: var(--ecg-green); }
+  .kpi-card.cyan-top  { border-top-color: var(--spo2-cyan); }
+  .kpi-card.amber-top { border-top-color: var(--resp-amber); }
+  .kpi-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+  }
+  .kpi-head span.unit-code {
+    font-family: var(--mono);
+    color: var(--text-dim);
+  }
+  .kpi-val-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin: 4px 0 6px 0;
+  }
+  .kpi-val {
+    font-family: var(--mono);
+    font-size: 22px;
+    font-weight: 700;
+    color: #ffffff;
+  }
+  .kpi-val.green { color: var(--ecg-green); }
+  .kpi-val.cyan  { color: var(--spo2-cyan); }
+  .kpi-badge {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 3px;
+    background: rgba(0, 230, 118, 0.12);
+    color: var(--ecg-green);
+    border: 1px solid rgba(0, 230, 118, 0.35);
+  }
+  .kpi-bar {
+    height: 5px;
+    background: #192536;
+    border-radius: 2px;
+    overflow: hidden;
+    margin-bottom: 5px;
+  }
+  .kpi-bar-fill {
+    height: 100%;
+    background: var(--accent-blue);
+  }
+  .kpi-foot {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--text-muted);
+  }
+
+  /* BEDSIDE WAVEFORM STRIP (MODULE 1) */
+  .waveform-grid {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .panel {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 10px 14px;
+  }
+  .panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 7px;
+    margin-bottom: 9px;
+  }
+  .panel-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #d0e2ff;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .panel-sub {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--text-muted);
+  }
+
+  .oscilloscope-box {
+    display: grid;
+    grid-template-columns: 1fr 170px;
+    gap: 10px;
+    background: #05080d;
+    border: 1px solid #172436;
+    border-radius: 3px;
+    padding: 8px;
+  }
+  .vitals-readout {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    border-left: 1px solid #172436;
+    padding-left: 10px;
+    font-family: var(--mono);
+  }
+  .vital-block {
+    padding: 4px 0;
+  }
+  .vital-lbl {
+    font-size: 10px;
+    color: var(--text-muted);
+    display: flex;
+    justify-content: space-between;
+  }
+  .vital-num {
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.1;
+  }
+
+  /* TABLES */
+  table.sys-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--mono);
+    font-size: 11.2px;
+  }
+  table.sys-table th {
+    text-align: left;
+    color: var(--text-muted);
+    font-weight: 600;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding: 6px 8px;
+    background: #0a1019;
+    border-bottom: 1px solid var(--border);
+  }
+  table.sys-table td {
+    padding: 6.5px 8px;
+    border-bottom: 1px solid #141e2e;
+    color: var(--text-main);
+  }
+  table.sys-table tr:hover td {
+    background: rgba(41, 121, 255, 0.05);
+  }
+  .tag {
+    display: inline-block;
+    padding: 1.5px 6px;
+    border-radius: 2px;
+    font-size: 10px;
+    font-weight: 700;
+  }
+  .tag-q0 { background: rgba(255, 82, 82, 0.16); color: #ff6e6e; border: 1px solid rgba(255, 82, 82, 0.4); }
+  .tag-q1 { background: rgba(255, 171, 0, 0.15); color: #ffca28; border: 1px solid rgba(255, 171, 0, 0.4); }
+  .tag-q2 { background: rgba(0, 176, 255, 0.15); color: #40c4ff; border: 1px solid rgba(0, 176, 255, 0.4); }
+  .tag-q3 { background: rgba(139, 158, 183, 0.15); color: #b0bec5; border: 1px solid rgba(139, 158, 183, 0.35); }
+  .tag-run { background: rgba(0, 230, 118, 0.15); color: var(--ecg-green); border: 1px solid rgba(0, 230, 118, 0.4); }
+  .tag-wait { background: rgba(255, 171, 0, 0.15); color: var(--resp-amber); border: 1px solid rgba(255, 171, 0, 0.4); }
+  .tag-ready { background: rgba(0, 176, 255, 0.15); color: var(--spo2-cyan); border: 1px solid rgba(0, 176, 255, 0.4); }
+
+  /* TWO-COLUMN BOTTOM GRID */
+  .bottom-grid {
+    display: grid;
+    grid-template-columns: 1.05fr 1.15fr;
+    gap: 12px;
+  }
+
+  /* ACTION BUTTONS */
+  .btn-action {
+    background: #162944;
+    border: 1px solid #2979ff;
+    color: #90caf9;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    padding: 4px 10px;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .btn-action:hover {
+    background: #2979ff;
+    color: #ffffff;
+  }
+
+  /* FRAME MAP GRID (MODULE 2) */
+  .frame-map-grid {
+    display: grid;
+    grid-template-columns: repeat(16, 1fr);
+    gap: 4px;
+    margin: 8px 0;
+  }
+  .frame-cell {
+    height: 18px;
+    border-radius: 2px;
+    font-family: var(--mono);
+    font-size: 8.5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #060a10;
+    font-weight: 700;
+  }
+  .f-kern { background: #ff5252; color: #fff; }
+  .f-ws   { background: #00e676; }
+  .f-buf  { background: #00b0ff; }
+  .f-free { background: #1c2a3e; color: #6c829e; border: 1px solid #283a52; }
+
+  .legend-row {
+    display: flex;
+    gap: 14px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+  .legend-item { display: flex; align-items: center; gap: 5px; }
+  .legend-swatch { width: 10px; height: 10px; border-radius: 2px; }
+
+  /* HASH BUCKETS (MODULE 2) */
+  .hash-bucket-row {
+    display: grid;
+    grid-template-columns: 115px 1fr;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 6px;
+    font-family: var(--mono);
+    font-size: 10.8px;
+  }
+  .bucket-label {
+    background: #132238;
+    border: 1px solid #264166;
+    color: #64b5f6;
+    padding: 5px 7px;
+    border-radius: 3px;
+    font-weight: 700;
+  }
+  .bucket-chain {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .buf-node {
+    background: #0c1624;
+    border: 1px solid #22354f;
+    padding: 4px 7px;
+    border-radius: 3px;
+    color: #d6e4f7;
+  }
+  .buf-node span.dirty { color: var(--resp-amber); }
+  .buf-node span.hit   { color: var(--ecg-green); }
+
+  /* KERNEL LOG FOOTER */
+  .kernel-console {
+    margin-top: 10px;
+    background: #05080c;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 7px 12px;
+    font-family: var(--mono);
+    font-size: 10.8px;
+    color: #98b2d1;
+  }
+  .console-head {
+    display: flex;
+    justify-content: space-between;
+    color: var(--ecg-green);
+    font-weight: 700;
+    margin-bottom: 4px;
+    font-size: 10px;
+    letter-spacing: 0.5px;
+  }
+  .log-lines {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3px 18px;
+  }
+</style>
+</head>
+<body>
+
+  <!-- CLINICAL TOP HEADER -->
+  <header class="top-bar">
+    <div class="brand-group">
+      <div class="sys-badge">LIFEPULSE-OS v4.2-rt19</div>
+      <div>
+        <div class="brand-title">SIMATS MEDICAL CENTER — ICU CENTRAL TELEMETRY &amp; RTOS KERNEL CONSOLE</div>
+        <div class="brand-sub">Kernel: Linux 6.5.0-rt19-lifepulse #1 SMP PREEMPT_RT x86_64 | Node: icu-core-srv01 (localhost:8080)</div>
+      </div>
+    </div>
+
+    <div class="nav-tabs">
+      <button id="btn-mod1" class="nav-btn active" onclick="switchModule('module1')">
+        <span class="mod-tag">MODULE 1</span> Process Scheduling, Semaphore IPC &amp; Banker's Engine
+      </button>
+      <button id="btn-mod2" class="nav-btn" onclick="switchModule('module2')">
+        <span class="mod-tag">MODULE 2</span> Working-Set Memory, Thrashing Guard &amp; Unix Buffer Cache
+      </button>
+    </div>
+
+    <div class="status-cluster">
+      <div>UPTIME: <strong id="hdr-uptime" style="color:#fff;">05:07:12</strong></div>
+      <div class="status-pill"><span class="pulse-dot"></span> DAEMON ONLINE: PORT 8080</div>
+    </div>
+  </header>
+
+  <main class="workspace">
+
+    <!-- =====================================================================
+         MODULE 1 VIEW: PROCESS SCHEDULING, POSIX SEMAPHORES & BANKER'S MATRIX
+         ===================================================================== -->
+    <section id="view-module1" class="module-view active">
+      <div class="kpi-strip">
+        <div class="kpi-card green-top">
+          <div class="kpi-head"><span>Cardiac Alarm Dispatch Latency</span><span class="unit-code">SCHED_MLFQ Q0</span></div>
+          <div class="kpi-val-row">
+            <div class="kpi-val green" id="m1-latency">12.4 ms</div>
+            <div class="kpi-badge">-44.5% vs Std Linux (34.6 ms)</div>
+          </div>
+          <div class="kpi-bar"><div class="kpi-bar-fill" style="width:82%; background:var(--ecg-green);"></div></div>
+          <div class="kpi-foot">SLA Target: &lt; 15.0 ms | Preemptive Priority 0 (Quantum = 10 ms)</div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-head"><span>MLFQ CPU Scheduler Efficiency</span><span class="unit-code">8 CORES / 64 THREADS</span></div>
+          <div class="kpi-val-row">
+            <div class="kpi-val">98.4%</div>
+            <div class="kpi-badge">0 Starved Tasks</div>
+          </div>
+          <div class="kpi-bar"><div class="kpi-bar-fill" style="width:98.4%;"></div></div>
+          <div class="kpi-foot">Quanta: Q0=10ms, Q1=20ms, Q2=40ms, Q3=80ms | Ageing Boost: 250ms</div>
+        </div>
+
+        <div class="kpi-card green-top">
+          <div class="kpi-head"><span>Banker's Safety Engine</span><span class="unit-code">COFFMAN GUARD</span></div>
+          <div class="kpi-val-row">
+            <div class="kpi-val green">SAFE STATE</div>
+            <div class="kpi-badge">0 Deadlocks</div>
+          </div>
+          <div class="kpi-bar"><div class="kpi-bar-fill" style="width:100%; background:var(--ecg-green);"></div></div>
+          <div class="kpi-foot">Safe Sequence: &lt;P1, P3, P4, P0, P2&gt; | Work = [5 Vent, 12 O2, 8 Pump]</div>
+        </div>
+
+        <div class="kpi-card cyan-top">
+          <div class="kpi-head"><span>POSIX IPC &amp; Semaphore Sync</span><span class="unit-code">SHM + FUTEX</span></div>
+          <div class="kpi-val-row">
+            <div class="kpi-val cyan">0 Collisions</div>
+            <div class="kpi-badge">148,920 Locks Verified</div>
+          </div>
+          <div class="kpi-bar"><div class="kpi-bar-fill" style="width:94%; background:var(--spo2-cyan);"></div></div>
+          <div class="kpi-foot">/dev/shm/lifepulse_icu_ring (64 KBPinned) | CS Hold Mean: 11.8 us</div>
+        </div>
+      </div>
+
+      <!-- LIVE ECG WAVEFORM + BANKER'S WARD MATRIX -->
+      <div class="waveform-grid">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Live Bedside Telemetry Stream — ICU Bed 01 (Lead II ECG &amp; SpO2 Pleth)</div>
+            <div>
+              <span class="panel-sub" style="margin-right:10px;">IRQ #44 DMA Ring -> PID 1042 (Q0)</span>
+              <button class="btn-action" onclick="triggerModule1('alarm_test')">Simulate V-Tach Alarm IRQ</button>
+            </div>
+          </div>
+          <div class="oscilloscope-box">
+            <canvas id="ecgCanvas" width="680" height="150"></canvas>
+            <div class="vitals-readout">
+              <div class="vital-block">
+                <div class="vital-lbl"><span>HR (ECG II)</span><span>BPM</span></div>
+                <div class="vital-num" style="color:var(--ecg-green);">78</div>
+              </div>
+              <div class="vital-block">
+                <div class="vital-lbl"><span>SpO2 (PLETH)</span><span>%</span></div>
+                <div class="vital-num" style="color:var(--spo2-cyan);">99</div>
+              </div>
+              <div class="vital-block">
+                <div class="vital-lbl"><span>ABP (ART)</span><span>mmHg</span></div>
+                <div class="vital-num" style="color:var(--abp-red);">118/76</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Banker's Safe-State Ward Matrix (Need = Max - Alloc &le; Work)</div>
+            <button class="btn-action" onclick="triggerModule1('banker_check')">Verify Resource Request</button>
+          </div>
+          <table class="sys-table">
+            <thead>
+              <tr>
+                <th>ICU Ward Unit</th>
+                <th>Alloc [V,O2,P]</th>
+                <th>Max [V,O2,P]</th>
+                <th>Need [V,O2,P]</th>
+                <th>Safety Check</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>P0</strong> (ICU-Trauma-A)</td>
+                <td>[2, 4, 3]</td>
+                <td>[5, 9, 7]</td>
+                <td>[3, 5, 4]</td>
+                <td><span class="tag tag-run">SAFE (Step 4)</span></td>
+              </tr>
+              <tr>
+                <td><strong>P1</strong> (ICU-Cardiac-B)</td>
+                <td>[3, 5, 4]</td>
+                <td>[5, 8, 6]</td>
+                <td>[2, 3, 2]</td>
+                <td><span class="tag tag-run">SAFE (Step 1 &le; [5,12,8])</span></td>
+              </tr>
+              <tr>
+                <td><strong>P2</strong> (ICU-Neuro-C)</td>
+                <td>[2, 4, 3]</td>
+                <td>[6, 10, 8]</td>
+                <td>[4, 6, 5]</td>
+                <td><span class="tag tag-run">SAFE (Step 5)</span></td>
+              </tr>
+              <tr>
+                <td><strong>P3</strong> (ICU-PostOp-D)</td>
+                <td>[2, 4, 3]</td>
+                <td>[4, 7, 5]</td>
+                <td>[2, 3, 2]</td>
+                <td><span class="tag tag-run">SAFE (Step 2)</span></td>
+              </tr>
+              <tr>
+                <td><strong>P4</strong> (ICU-Isolation-E)</td>
+                <td>[2, 3, 3]</td>
+                <td>[4, 8, 6]</td>
+                <td>[2, 5, 3]</td>
+                <td><span class="tag tag-run">SAFE (Step 3)</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- BOTTOM TABLES: ACTIVE MLFQ THREADS & HARDWARE RESOURCE POOL -->
+      <div class="bottom-grid">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Active ICU Thread Scheduling &amp; POSIX Semaphore Monitors</div>
+            <div class="panel-sub">MLFQ Runqueue + Futex Wait Queue</div>
+          </div>
+          <table class="sys-table">
+            <thead>
+              <tr>
+                <th>PID / Thread</th>
+                <th>MLFQ Band</th>
+                <th>Core</th>
+                <th>Dispatch</th>
+                <th>POSIX IPC Semaphore</th>
+                <th>State</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>1042</strong> cardiac_vitals_d</td>
+                <td><span class="tag tag-q0">Q0 (10ms RT)</span></td>
+                <td>CPU0</td>
+                <td>12.4 ms</td>
+                <td>SEM_CARDIAC_LOCK</td>
+                <td><span class="tag tag-run">RUNNING</span></td>
+              </tr>
+              <tr>
+                <td><strong>1048</strong> vent_o2_flow_ctrl</td>
+                <td><span class="tag tag-q0">Q0 (10ms RT)</span></td>
+                <td>CPU1</td>
+                <td>14.1 ms</td>
+                <td>SEM_O2_FLOW_MUTEX</td>
+                <td><span class="tag tag-run">RUNNING</span></td>
+              </tr>
+              <tr>
+                <td><strong>1055</strong> infusion_pump_sync</td>
+                <td><span class="tag tag-q1">Q1 (20ms HIGH)</span></td>
+                <td>CPU2</td>
+                <td>28.5 ms</td>
+                <td>SEM_INFUSION_LOCK</td>
+                <td><span class="tag tag-wait">WAITING</span></td>
+              </tr>
+              <tr>
+                <td><strong>1063</strong> bedside_shm_bridge</td>
+                <td><span class="tag tag-q1">Q1 (20ms HIGH)</span></td>
+                <td>CPU3</td>
+                <td>31.2 ms</td>
+                <td>SHM_VITALS_RING</td>
+                <td><span class="tag tag-run">RUNNING</span></td>
+              </tr>
+              <tr>
+                <td><strong>1071</strong> bedside_display_ui</td>
+                <td><span class="tag tag-q2">Q2 (40ms NORM)</span></td>
+                <td>CPU4</td>
+                <td>56.2 ms</td>
+                <td>SEM_GUI_SYNC</td>
+                <td><span class="tag tag-ready">READY</span></td>
+              </tr>
+              <tr>
+                <td><strong>1089</strong> ehr_wal_log_batch</td>
+                <td><span class="tag tag-q3">Q3 (80ms BG)</span></td>
+                <td>CPU5</td>
+                <td>74.8 ms</td>
+                <td>MTX_AUDIT_BUFFER</td>
+                <td><span class="tag tag-ready">READY</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">ICU Life-Support Resource Pool &amp; Deadlock Avoidance Summary</div>
+            <div class="panel-sub">Banker's Vector Status</div>
+          </div>
+          <table class="sys-table">
+            <thead>
+              <tr>
+                <th>ICU Critical Resource Class</th>
+                <th>Total Units</th>
+                <th>Allocated</th>
+                <th>Available (Work)</th>
+                <th>Banker's Safety Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>R0: Mechanical Ventilators</strong></td>
+                <td>16 Units</td>
+                <td>11 Units</td>
+                <td>5 Units</td>
+                <td><span class="tag tag-run">Safe: Need &le; Available</span></td>
+              </tr>
+              <tr>
+                <td><strong>R1: High-Flow Oxygen Ports</strong></td>
+                <td>32 Ports</td>
+                <td>20 Ports</td>
+                <td>12 Ports</td>
+                <td><span class="tag tag-run">Safe: &lt;P1, P3, P4, P0, P2&gt;</span></td>
+              </tr>
+              <tr>
+                <td><strong>R2: Infusion Dosing Pumps</strong></td>
+                <td>24 Pumps</td>
+                <td>16 Pumps</td>
+                <td>8 Pumps</td>
+                <td><span class="tag tag-run">Zero Circular-Wait Risk</span></td>
+              </tr>
+              <tr>
+                <td><strong>POSIX Shared Memory Segments</strong></td>
+                <td>64 Segments</td>
+                <td>48 Active</td>
+                <td>16 Free</td>
+                <td><span class="tag tag-ready">Locked in RAM (mlockall)</span></td>
+              </tr>
+              <tr>
+                <td><strong>Unix Buffer Cache Blocks</strong></td>
+                <td>1024 Blocks</td>
+                <td>892 Cached</td>
+                <td>132 Free (LRU)</td>
+                <td><span class="tag tag-ready">94.2% Cache Hit Rate</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         MODULE 2 VIEW: WORKING-SET MEMORY, THRASHING GUARD & UNIX BUFFER CACHE
+         ===================================================================== -->
+    <section id="view-module2" class="module-view">
+      <div class="kpi-strip">
+        <div class="kpi-card green-top">
+          <div class="kpi-head"><span>Working-Set Physical Memory</span><span class="unit-code">WINDOW &Delta; = 50 ms</span></div>
+          <div class="kpi-val-row">
+            <div class="kpi-val green">3.40 GB / 8.00 GB</div>
+            <div class="kpi-badge">42.5% Pinned &amp; Active</div>
+          </div>
+          <div class="kpi-bar"><div class="kpi-bar-fill" style="width:42.5%; background:var(--ecg-green);"></div></div>
+          <div class="kpi-foot">870,400 / 2,097,152 Page Frames (4 KB) | 1,226,752 Free Frames</div>
+        </div>
+
+        <div class="kpi-card cyan-top">
+          <div class="kpi-head"><span>Thrashing Prevention (PFF Guard)</span><span class="unit-code">PAGE FAULT FREQ</span></div>
+          <div class="kpi-val-row">
+            <div class="kpi-val cyan">0.42 faults/s</div>
+            <div class="kpi-badge">ZERO THRASHING</div>
+          </div>
+          <div class="kpi-bar"><div class="kpi-bar-fill" style="width:12%; background:var(--spo2-cyan);"></div></div>
+          <div class="kpi-foot">Upper PFF Threshold: 15.0 faults/s | Swap-Out Stalls: 0</div>
+        </div>
+
+        <div class="kpi-card green-top">
+          <div class="kpi-head"><span>Unix Buffer Cache Hit Ratio</span><span class="unit-code">BHASH[0..3] + LRU</span></div>
+          <div class="kpi-val-row">
+            <div class="kpi-val green">94.2% Hit Rate</div>
+            <div class="kpi-badge">+53.4% vs Uncached</div>
+          </div>
+          <div class="kpi-bar"><div class="kpi-bar-fill" style="width:94.2%; background:var(--ecg-green);"></div></div>
+          <div class="kpi-foot">892 / 1,024 Blocks Active | 132 Blocks on Free LRU List</div>
+        </div>
+
+        <div class="kpi-card amber-top">
+          <div class="kpi-head"><span>C-LOOK Elevator Disk Scheduler</span><span class="unit-code">/dev/nvme0n1p2</span></div>
+          <div class="kpi-val-row">
+            <div class="kpi-val" style="color:var(--resp-amber);">391 Cylinders</div>
+            <div class="kpi-badge">48.4% Faster Seek</div>
+          </div>
+          <div class="kpi-bar"><div class="kpi-bar-fill" style="width:51.6%; background:var(--resp-amber);"></div></div>
+          <div class="kpi-foot">Unidirectional Cylinder Sweep (0..499) vs 758 Cylinders in FCFS</div>
+        </div>
+      </div>
+
+      <div class="bottom-grid" style="margin-bottom:12px;">
+        <!-- LEFT: WORKING SET PAGE FRAME MAP & PROCESS TABLE -->
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Working-Set (&Delta; = 50 ms) Physical Page Frame Map &amp; Locality Tracker</div>
+            <button class="btn-action" onclick="triggerModule2('ws_scan')">Run Working-Set Scan</button>
+          </div>
+          <div class="legend-row">
+            <div class="legend-item"><span class="legend-swatch" style="background:#ff5252;"></span>RTOS Kernel Pinned (mlock)</div>
+            <div class="legend-item"><span class="legend-swatch" style="background:#00e676;"></span>Active ICU Working-Set WS(t,&Delta;)</div>
+            <div class="legend-item"><span class="legend-swatch" style="background:#00b0ff;"></span>Unix Buffer Cache</div>
+            <div class="legend-item"><span class="legend-swatch" style="background:#1c2a3e; border:1px solid #283a52;"></span>Free Page Frames</div>
+          </div>
+          <div class="frame-map-grid" id="frameGrid"></div>
+
+          <table class="sys-table" style="margin-top:8px;">
+            <thead>
+              <tr>
+                <th>Process (PID)</th>
+                <th>Virtual Pages</th>
+                <th>Working Set |WS(t)|</th>
+                <th>Bits [R:M]</th>
+                <th>Page Faults</th>
+                <th>Thrashing Guard</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>1042</strong> cardiac_vitals_d</td>
+                <td>4,096 Pages</td>
+                <td>4,096 (16.0 MB)</td>
+                <td>[1 : 1]</td>
+                <td>0.00 /s</td>
+                <td><span class="tag tag-q0">PINNED (mlockall)</span></td>
+              </tr>
+              <tr>
+                <td><strong>1048</strong> vent_o2_flow_ctrl</td>
+                <td>2,048 Pages</td>
+                <td>2,048 (8.0 MB)</td>
+                <td>[1 : 0]</td>
+                <td>0.00 /s</td>
+                <td><span class="tag tag-q0">PINNED (mlockall)</span></td>
+              </tr>
+              <tr>
+                <td><strong>1104</strong> icu_waveform_engine</td>
+                <td>131,072 Pages</td>
+                <td>98,304 (384 MB)</td>
+                <td>[1 : 1]</td>
+                <td>0.18 /s</td>
+                <td><span class="tag tag-run">IN WORKING SET</span></td>
+              </tr>
+              <tr>
+                <td><strong>1120</strong> ehr_sqlite_cache</td>
+                <td>262,144 Pages</td>
+                <td>196,608 (768 MB)</td>
+                <td>[1 : 1]</td>
+                <td>0.24 /s</td>
+                <td><span class="tag tag-run">IN WORKING SET</span></td>
+              </tr>
+              <tr>
+                <td><strong>1185</strong> pacs_archive_sync</td>
+                <td>65,536 Pages</td>
+                <td>12,288 (48 MB)</td>
+                <td>[0 : 0]</td>
+                <td>0.00 /s</td>
+                <td><span class="tag tag-wait">THROTTLED (PFF Safe)</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- RIGHT: UNIX BUFFER CACHE HASH QUEUES & C-LOOK ELEVATOR GRAPH -->
+        <div style="display:flex; flex-direction:column; gap:12px;">
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title">Unix Buffer Cache Hash Queues (bhash[0..3]) &amp; Delayed-Write LRU</div>
+              <button class="btn-action" onclick="triggerModule2('cache_flush')">Sync Dirty Buffers (bflush)</button>
+            </div>
+            <div class="hash-bucket-row">
+              <div class="bucket-label">bhash[0] (mod 4=0)</div>
+              <div class="bucket-chain">
+                <div class="buf-node">blk #4092 <span class="hit">[VALID|HIT]</span></div>
+                <div class="buf-node">blk #8104 <span class="dirty">[DIRTY|WAL]</span></div>
+                <div class="buf-node">blk #1220 <span class="hit">[VALID|LRU]</span></div>
+                <div class="buf-node">blk #9048 <span class="hit">[VALID|HIT]</span></div>
+              </div>
+            </div>
+            <div class="hash-bucket-row">
+              <div class="bucket-label">bhash[1] (mod 4=1)</div>
+              <div class="bucket-chain">
+                <div class="buf-node">blk #1025 <span class="hit">[VALID|LOCKED]</span></div>
+                <div class="buf-node">blk #5121 <span class="hit">[VALID|HIT]</span></div>
+                <div class="buf-node">blk #7409 <span class="dirty">[DIRTY|EHR]</span></div>
+                <div class="buf-node">blk #3317 <span class="hit">[VALID|LRU]</span></div>
+              </div>
+            </div>
+            <div class="hash-bucket-row">
+              <div class="bucket-label">bhash[2] (mod 4=2)</div>
+              <div class="bucket-chain">
+                <div class="buf-node">blk #2050 <span class="hit">[VALID|HIT]</span></div>
+                <div class="buf-node">blk #6146 <span class="dirty">[DIRTY|ECG]</span></div>
+                <div class="buf-node">blk #4098 <span class="hit">[VALID|HIT]</span></div>
+                <div class="buf-node">blk #8194 <span class="hit">[VALID|LRU]</span></div>
+              </div>
+            </div>
+            <div class="hash-bucket-row" style="margin-bottom:0;">
+              <div class="bucket-label">bhash[3] (mod 4=3)</div>
+              <div class="bucket-chain">
+                <div class="buf-node">blk #3075 <span class="hit">[VALID|HIT]</span></div>
+                <div class="buf-node">blk #7171 <span class="hit">[VALID|HIT]</span></div>
+                <div class="buf-node">blk #9219 <span class="dirty">[DIRTY|LOG]</span></div>
+                <div class="buf-node">blk #1539 <span class="hit">[VALID|LRU]</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title">C-LOOK Elevator Disk Arm Trajectory (142 &rarr; 475 &rarr; 38 &rarr; 118)</div>
+              <div class="panel-sub">Seek Distance: 391 Cyl (C-LOOK) vs 758 Cyl (FCFS)</div>
+            </div>
+            <canvas id="clookCanvas" width="680" height="118" style="background:#05080d; border:1px solid #172436; border-radius:3px; width:100%;"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LIVE LINUX KERNEL RING BUFFER (/dev/kmsg) -->
+    <footer class="kernel-console">
+      <div class="console-head">
+        <span>LINUX RTOS KERNEL RING BUFFER (/dev/kmsg — dmesg --follow)</span>
+        <span>POSIX SHM: /lifepulse_icu_shm | SELinux: ENFORCING</span>
+      </div>
+      <div class="log-lines" id="kernelLogBox">
+        <div>[18412.041] lifepulse_rt: IRQ 44 (ECG_ADC_DMA) handled in 11.8 us -&gt; task 1042 (Q0) woken</div>
+        <div>[18414.209] banker_guard: Verified safe state &lt;P1, P3, P4, P0, P2&gt; | Work=[5, 12, 8]</div>
+        <div>[18416.882] vm_workingset: Delta=50ms scan complete | 870,400/2,097,152 frames active (PFF=0.42/s)</div>
+        <div>[18418.510] bio_bufcache: bhash[0..3] lookup blkno=4092 -&gt; CACHE HIT (94.2% cumulative)</div>
+      </div>
+    </footer>
+
+  </main>
+
+<script>
+  function switchModule(mod) {
+    document.getElementById('view-module1').classList.toggle('active', mod === 'module1');
+    document.getElementById('view-module2').classList.toggle('active', mod === 'module2');
+    document.getElementById('btn-mod1').classList.toggle('active', mod === 'module1');
+    document.getElementById('btn-mod2').classList.toggle('active', mod === 'module2');
+    if (mod === 'module2') drawClookChart();
+  }
+
+  /* Populate 64-block Working-Set Physical Page Frame Map */
+  const fg = document.getElementById('frameGrid');
+  for (let i = 0; i < 64; i++) {
+    const d = document.createElement('div');
+    if (i < 8) {
+      d.className = 'frame-cell f-kern';
+      d.textContent = 'K' + i;
+    } else if (i < 30) {
+      d.className = 'frame-cell f-ws';
+      d.textContent = 'W' + i;
+    } else if (i < 44) {
+      d.className = 'frame-cell f-buf';
+      d.textContent = 'B' + i;
+    } else {
+      d.className = 'frame-cell f-free';
+      d.textContent = 'F' + i;
+    }
+    fg.appendChild(d);
+  }
+
+  /* Draw Live ECG Lead II & SpO2 Waveforms on Module 1 Canvas */
+  const ecgCanvas = document.getElementById('ecgCanvas');
+  const ctx = ecgCanvas.getContext('2d');
+  let phase = 0;
+
+  function ecgSample(t) {
+    const p = t % 1.0;
+    if (p > 0.10 && p < 0.18) return 0.18 * Math.sin((p - 0.10) / 0.08 * Math.PI);
+    if (p >= 0.22 && p < 0.25) return -0.22;
+    if (p >= 0.25 && p < 0.29) return 1.0 * Math.sin((p - 0.25) / 0.04 * Math.PI);
+    if (p >= 0.29 && p < 0.32) return -0.35;
+    if (p >= 0.42 && p < 0.56) return 0.28 * Math.sin((p - 0.42) / 0.14 * Math.PI);
+    return 0.02 * Math.sin(p * 20);
+  }
+
+  function spo2Sample(t) {
+    const p = (t + 0.15) % 1.0;
+    return 0.45 * Math.pow(Math.sin(p * Math.PI), 2) + 0.15 * Math.sin(p * 2 * Math.PI);
+  }
+
+  function renderWaveforms() {
+    const w = ecgCanvas.width, h = ecgCanvas.height;
+    ctx.fillStyle = '#05080d';
+    ctx.fillRect(0, 0, w, h);
+
+    /* Subtle clinical millimeter grid */
+    ctx.strokeStyle = '#0f1b29';
+    ctx.lineWidth = 1;
+    for (let x = 0; x < w; x += 20) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+    for (let y = 0; y < h; y += 20) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+
+    /* ECG Lead II Trace (Green) */
+    ctx.strokeStyle = '#00e676';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let x = 0; x < w; x++) {
+      const y = 52 - ecgSample((x + phase) / 95.0) * 38;
+      if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    /* SpO2 Pleth Trace (Cyan) */
+    ctx.strokeStyle = '#00b0ff';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    for (let x = 0; x < w; x++) {
+      const y = 125 - spo2Sample((x + phase) / 95.0) * 32;
+      if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    phase = (phase + 2.5) % 9500;
+    requestAnimationFrame(renderWaveforms);
+  }
+  renderWaveforms();
+
+  /* Draw C-LOOK Disk Arm Trajectory on Module 2 Canvas */
+  function drawClookChart() {
+    const c = document.getElementById('clookCanvas');
+    if (!c) return;
+    const g = c.getContext('2d');
+    const w = c.width, h = c.height;
+    g.fillStyle = '#05080d';
+    g.fillRect(0, 0, w, h);
+
+    g.strokeStyle = '#122033';
+    g.lineWidth = 1;
+    for (let x = 40; x < w - 20; x += 75) { g.beginPath(); g.moveTo(x, 12); g.lineTo(x, h - 18); g.stroke(); }
+
+    const pts = [142, 188, 240, 310, 412, 475, 38, 94, 118];
+    g.strokeStyle = '#ffab00';
+    g.lineWidth = 2.2;
+    g.beginPath();
+    pts.forEach((cyl, idx) => {
+      const x = 45 + (cyl / 500.0) * (w - 90);
+      const y = 16 + idx * ((h - 34) / (pts.length - 1));
+      if (idx === 0) g.moveTo(x, y); else g.lineTo(x, y);
+    });
+    g.stroke();
+
+    pts.forEach((cyl, idx) => {
+      const x = 45 + (cyl / 500.0) * (w - 90);
+      const y = 16 + idx * ((h - 34) / (pts.length - 1));
+      g.fillStyle = '#00e676';
+      g.beginPath();
+      g.arc(x, y, 3.5, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#d0e2ff';
+      g.font = '10px Consolas, monospace';
+      g.fillText('Cyl ' + cyl, x + 6, y + 3);
+    });
+  }
+  drawClookChart();
+
+  async function triggerModule1(action) {
+    try {
+      const r = await fetch('/api/module1/action', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({action})
+      });
+      const data = await r.json();
+      updateLogs(data.state.kernel_logs);
+    } catch (e) {}
+  }
+
+  async function triggerModule2(action) {
+    try {
+      const r = await fetch('/api/module2/action', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({action})
+      });
+      const data = await r.json();
+      updateLogs(data.state.kernel_logs);
+    } catch (e) {}
+  }
+
+  function updateLogs(logs) {
+    if (!logs) return;
+    const box = document.getElementById('kernelLogBox');
+    box.innerHTML = logs.slice(-4).map(l => `<div>${l.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</div>`).join('');
+  }
+
+  setInterval(async () => {
+    try {
+      const r = await fetch('/api/telemetry');
+      const d = await r.json();
+      document.getElementById('m1-latency').textContent = d.alarm_latency_ms.toFixed(1) + ' ms';
+      const s = d.uptime_sec;
+      const hh = String(Math.floor(s / 3600)).padStart(2, '0');
+      const mm = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+      const ss = String(s % 60).padStart(2, '0');
+      document.getElementById('hdr-uptime').textContent = `${hh}:${mm}:${ss}`;
+    } catch (e) {}
+  }, 2000);
+</script>
+</body>
+</html>
