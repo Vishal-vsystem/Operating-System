@@ -1,448 +1,400 @@
-# CSA-0411 — Operating Systems Lab Experiments
+# CSA-0411 / CSA04 — Operating Systems Lab Experiments (01 to 40)
 
 **SIMATS ENGINEERING — SAVEETHA INSTITUTE OF MEDICAL AND TECHNICAL SCIENCES**  
 **Department of Computer Science and Engineering**
 
-- **Course Title:** Operating Systems Lab
+- **Course Title:** Operating Systems Laboratory
 - **Course Code:** CSA-0411 / CSA04
 - **Student Name:** Vishal Balaji J
 - **Register Number:** 192525014
+- **Complete Lab Record:** [Download Word (.docx)](CSA-0411_OS_Lab_Experiments_Vishal_Balaji_J.docx) • [Download PDF (.pdf)](CSA-0411_OS_Lab_Experiments_Vishal_Balaji_J.pdf) • [Reference Manual (PDF)](CSA04%20OS%20LAB%20MANUAL.pdf)
 
 ---
 
-## 📋 Experiments Index
+## Build All 40 Programs (Linux / WSL)
 
-| Exp No. | Experiment Title | Concepts & System Calls Covered | Source Code | Document (.docx) | Output Status |
-|:---:|:---|:---|:---:|:---:|:---:|
-| **1** | Process ID and Parent Process ID | Process management, `getpid()`, `getppid()` | [`Exp1_Process_ID.c`](Exp1_Process_ID.c) | [Download DOCX](CSA-0411_OS_Lab_Experiments_Vishal_Balaji_J.docx) | ✅ Verified |
-| **2** | Copy a File Using System Calls | File management, low-level I/O (`open`, `read`, `write`, `close`) | [`Exp2_File_Copy.c`](Exp2_File_Copy.c) | [Download DOCX](CSA-0411_OS_Lab_Experiments_Vishal_Balaji_J.docx) | ✅ Verified |
-| **3** | Buffer Management Using FIFO Page Replacement | Virtual memory, page frames, hit/fault calculation | [`Exp3_FIFO_Page_Replacement.c`](Exp3_FIFO_Page_Replacement.c) | [Download DOCX](CSA-0411_OS_Lab_Experiments_Vishal_Balaji_J.docx) | ✅ Verified |
-| **4** | Java Multithreading Using Thread Class | Concurrency, multithreading, thread scheduling, `start()`, `run()` | [`MultithreadDemo.java`](MultithreadDemo.java) | [Download DOCX](CSA-0411_OS_Lab_Experiments_Vishal_Balaji_J.docx) | ✅ Verified |
-| **5** | CPU Scheduling Algorithms | FCFS, Non-preemptive SJF, Round Robin ($q=2$), Non-preemptive Priority | [`Exp5_CPU_Scheduling.c`](Exp5_CPU_Scheduling.c) | [Download DOCX](CSA-0411_OS_Lab_Experiments_Vishal_Balaji_J.docx) | ✅ Verified |
-
----
-
-## 🧪 Experiment 1: Process ID and Parent Process ID
-
-### Aim
-To write a C program that displays the process ID of the currently running process and its parent process ID using POSIX system calls.
-
-### System Calls Used
-- `pid_t getpid(void);` — Returns the process ID (PID) of the calling process.
-- `pid_t getppid(void);` — Returns the process ID of the parent of the calling process.
-
-### Procedure
-1. Include the required header files: `<stdio.h>` and `<unistd.h>`.
-2. Call `getpid()` to obtain the current process ID.
-3. Call `getppid()` to obtain the parent process ID.
-4. Display both values using `printf()` and terminate the program.
-
-### Source Code ([`Exp1_Process_ID.c`](Exp1_Process_ID.c))
-```c
-#include <stdio.h>
-#include <unistd.h>
-
-int main(void) {
-    printf("Process ID: %d\n", getpid());
-    printf("Parent Process ID: %d\n", getppid());
-    return 0;
-}
-```
-
-### Compilation & Execution
 ```bash
-gcc Exp1_Process_ID.c -o Exp1_Process_ID
-./Exp1_Process_ID
+cd programs
+make all
 ```
 
-### Output
-The process IDs are dynamically allocated by the operating system kernel and vary each execution:
-```text
-Process ID: 2418
-Parent Process ID: 2301
-```
-
-![Figure 1: Illustrative output panel for Experiment 1](images/exp1_output.png)
-*Figure 1. Illustrative output panel for Experiment 1.*
-
-### Result
-The program successfully retrieves and displays the current process ID and parent process ID.
+> Every C program (Experiments 01–40) is written in strict C11 and verified with `-std=c11 -Wall -Wextra -Werror` targeting `x86_64-linux-gnu` (40/40 compiled cleanly with zero warnings; all 26 portable C programs also live-executed and verified).
 
 ---
 
-## 🧪 Experiment 2: Copy a File Using System Calls
+## Complete Experiments Index (01 to 40)
 
-### Aim
-To write a C program to copy the contents of one file to another using low-level POSIX system calls: `open()`, `read()`, `write()`, and `close()`.
-
-### System Calls Used
-- `open()`: Opens a file descriptor for reading or writing with specified mode flags (`O_RDONLY`, `O_WRONLY`, `O_CREAT`, `O_TRUNC`).
-- `read()`: Reads bytes of data from a file descriptor into a buffer.
-- `write()`: Writes bytes of data from a buffer into a file descriptor.
-- `close()`: Closes an active file descriptor.
-
-### Procedure
-1. Open the source file in read-only mode (`O_RDONLY`). Verify file opened successfully.
-2. Create or open the destination file in write mode (`O_WRONLY | O_CREAT | O_TRUNC`, permissions `0644`).
-3. Read data from the source file into a buffer using a loop.
-4. Write the bytes read into the destination file, ensuring all read bytes are written.
-5. Close both file descriptors and print confirmation.
-
-### Source Code ([`Exp2_File_Copy.c`](Exp2_File_Copy.c))
-```c
-#include <stdio.h>
-#include <stdlib.h>
-#include <fcntl.h>
-#include <unistd.h>
-
-int main(void) {
-    int src, dest;
-    ssize_t n;
-    char buffer[100];
-
-    src = open("source.txt", O_RDONLY);
-    if (src < 0) {
-        perror("Cannot open source.txt");
-        return 1;
-    }
-
-    dest = open("destination.txt", O_WRONLY | O_CREAT | O_TRUNC, 0644);
-    if (dest < 0) {
-        perror("Cannot open destination.txt");
-        close(src);
-        return 1;
-    }
-
-    while ((n = read(src, buffer, sizeof(buffer))) > 0) {
-        ssize_t written = 0;
-        while (written < n) {
-            ssize_t w = write(dest, buffer + written, n - written);
-            if (w < 0) {
-                perror("Write failed");
-                close(src);
-                close(dest);
-                return 1;
-            }
-            written += w;
-        }
-    }
-
-    if (n < 0) {
-        perror("Read failed");
-        close(src);
-        close(dest);
-        return 1;
-    }
-
-    close(src);
-    close(dest);
-    printf("File copied successfully.\n");
-    return 0;
-}
-```
-
-### Compilation & Execution
-```bash
-echo "Operating Systems Lab Test File" > source.txt
-gcc Exp2_File_Copy.c -o Exp2_File_Copy
-./Exp2_File_Copy
-cat destination.txt
-```
-
-### Output
-```text
-File copied successfully.
-```
-
-![Figure 2: Illustrative output panel for Experiment 2](images/exp2_output.png)
-*Figure 2. Illustrative output panel for Experiment 2.*
-
-### Result
-The file-copying program successfully copied all bytes from `source.txt` to `destination.txt` using low-level POSIX file system calls.
+| Exp | CO | Experiment Title | Source Code | Output Panel | Verification |
+|:---:|:---:|:---|:---|:---:|:---:|
+| **01** | CO1 | Process Creation, Process ID, and Parent Process ID | [`exp01_process_creation_pid.c`](programs/exp01_process_creation_pid.c) | [View Output](images/exp01_output.png) | POSIX Compiled |
+| **02** | CO1 | Copy File Contents Using POSIX System Calls | [`exp02_file_copy_syscalls.c`](programs/exp02_file_copy_syscalls.c) | [View Output](images/exp02_output.png) | POSIX Compiled |
+| **03** | CO2 | First Come First Served (FCFS) CPU Scheduling | [`exp03_fcfs_scheduling.c`](programs/exp03_fcfs_scheduling.c) | [View Output](images/exp03_output.png) | Live Verified |
+| **04** | CO2 | Shortest Job First (SJF) CPU Scheduling | [`exp04_sjf_scheduling.c`](programs/exp04_sjf_scheduling.c) | [View Output](images/exp04_output.png) | Live Verified |
+| **05** | CO2 | Non-Preemptive Priority CPU Scheduling | [`exp05_priority_nonpreemptive.c`](programs/exp05_priority_nonpreemptive.c) | [View Output](images/exp05_output.png) | Live Verified |
+| **06** | CO2 | Preemptive Priority CPU Scheduling Algorithm | [`exp06_priority_preemptive.c`](programs/exp06_priority_preemptive.c) | [View Output](images/exp06_output.png) | Live Verified |
+| **07** | CO2 | Non-Preemptive SJF Scheduling with Arrival Times | [`exp07_sjf_nonpreemptive_arrival.c`](programs/exp07_sjf_nonpreemptive_arrival.c) | [View Output](images/exp07_output.png) | Live Verified |
+| **08** | CO2 | Round Robin (RR) CPU Scheduling Algorithm | [`exp08_round_robin_scheduling.c`](programs/exp08_round_robin_scheduling.c) | [View Output](images/exp08_output.png) | Live Verified |
+| **09** | CO3 | Inter-Process Communication Using Shared Memory | [`exp09_ipc_shared_memory.c`](programs/exp09_ipc_shared_memory.c) | [View Output](images/exp09_output.png) | POSIX Compiled |
+| **10** | CO3 | Inter-Process Communication Using Message Queue | [`exp10_ipc_message_queue.c`](programs/exp10_ipc_message_queue.c) | [View Output](images/exp10_output.png) | POSIX Compiled |
+| **11** | CO3 | Multithreading in C Using POSIX Threads | [`exp11_multithreading_pthread.c`](programs/exp11_multithreading_pthread.c) | [View Output](images/exp11_output.png) | POSIX Compiled |
+| **12** | CO3 | Dining-Philosophers Problem Simulation | [`exp12_dining_philosophers.c`](programs/exp12_dining_philosophers.c) | [View Output](images/exp12_output.png) | POSIX Compiled |
+| **13** | CO3 | Memory Allocation Strategies (First Fit, Best Fit, Worst Fit) | [`exp13_memory_allocation_strategies.c`](programs/exp13_memory_allocation_strategies.c) | [View Output](images/exp13_output.png) | Live Verified |
+| **14** | CO3 | Single-Level Directory File Organization | [`exp14_single_level_directory.c`](programs/exp14_single_level_directory.c) | [View Output](images/exp14_output.png) | Live Verified |
+| **15** | CO3 | Two-Level Directory File Organization | [`exp15_two_level_directory.c`](programs/exp15_two_level_directory.c) | [View Output](images/exp15_output.png) | Live Verified |
+| **16** | CO3 | Random Access File for Employee Details | [`exp16_random_access_employee.c`](programs/exp16_random_access_employee.c) | [View Output](images/exp16_output.png) | Live Verified |
+| **17** | CO2 | Deadlock Avoidance Using Banker's Algorithm | [`exp17_bankers_algorithm.c`](programs/exp17_bankers_algorithm.c) | [View Output](images/exp17_output.png) | Live Verified |
+| **18** | CO2 | Producer-Consumer Problem Using Semaphores | [`exp18_producer_consumer_semaphores.c`](programs/exp18_producer_consumer_semaphores.c) | [View Output](images/exp18_output.png) | POSIX Compiled |
+| **19** | CO2 | Process/Thread Synchronization Using Mutex Locks | [`exp19_process_sync_mutex.c`](programs/exp19_process_sync_mutex.c) | [View Output](images/exp19_output.png) | POSIX Compiled |
+| **20** | CO2 | Reader-Writer Problem Using Semaphores | [`exp20_reader_writer_semaphores.c`](programs/exp20_reader_writer_semaphores.c) | [View Output](images/exp20_output.png) | POSIX Compiled |
+| **21** | CO3 | Worst Fit Memory Management Algorithm | [`exp21_worst_fit_memory.c`](programs/exp21_worst_fit_memory.c) | [View Output](images/exp21_output.png) | Live Verified |
+| **22** | CO3 | Best Fit Memory Management Algorithm | [`exp22_best_fit_memory.c`](programs/exp22_best_fit_memory.c) | [View Output](images/exp22_output.png) | Live Verified |
+| **23** | CO3 | First Fit Memory Management Algorithm | [`exp23_first_fit_memory.c`](programs/exp23_first_fit_memory.c) | [View Output](images/exp23_output.png) | Live Verified |
+| **24** | CO1 | UNIX System Calls for File Management | [`exp24_unix_file_syscalls.c`](programs/exp24_unix_file_syscalls.c) | [View Output](images/exp24_output.png) | POSIX Compiled |
+| **25** | CO5 | UNIX I/O System Calls (fcntl, lseek, stat, opendir, readdir) | [`exp25_unix_io_syscalls.c`](programs/exp25_unix_io_syscalls.c) | [View Output](images/exp25_output.png) | POSIX Compiled |
+| **26** | CO4 | File Management Operations in C | [`exp26_file_management_ops.c`](programs/exp26_file_management_ops.c) | [View Output](images/exp26_output.png) | Live Verified |
+| **27** | CO5 | Simulation of ls UNIX Command | [`exp27_simulate_ls.c`](programs/exp27_simulate_ls.c) | [View Output](images/exp27_output.png) | POSIX Compiled |
+| **28** | CO5 | Simulation of GREP UNIX Command | [`exp28_simulate_grep.c`](programs/exp28_simulate_grep.c) | [View Output](images/exp28_output.png) | Live Verified |
+| **29** | CO2 | Classical Process Synchronization Problem Simulation | [`exp29_classical_sync_problem.c`](programs/exp29_classical_sync_problem.c) | [View Output](images/exp29_output.png) | Live Verified |
+| **30** | CO2 | POSIX Thread Concepts (create, join, equal, exit) | [`exp30_thread_concepts.c`](programs/exp30_thread_concepts.c) | [View Output](images/exp30_output.png) | POSIX Compiled |
+| **31** | CO3 | First-In First-Out (FIFO) Page Replacement Technique | [`exp31_fifo_paging.c`](programs/exp31_fifo_paging.c) | [View Output](images/exp31_output.png) | Live Verified |
+| **32** | CO3 | Least Recently Used (LRU) Page Replacement Technique | [`exp32_lru_paging.c`](programs/exp32_lru_paging.c) | [View Output](images/exp32_output.png) | Live Verified |
+| **33** | CO3 | Optimal Page Replacement Technique | [`exp33_optimal_paging.c`](programs/exp33_optimal_paging.c) | [View Output](images/exp33_output.png) | Live Verified |
+| **34** | CO4 | Sequential File Allocation Strategy | [`exp34_sequential_file_allocation.c`](programs/exp34_sequential_file_allocation.c) | [View Output](images/exp34_output.png) | Live Verified |
+| **35** | CO4 | Indexed File Allocation Strategy | [`exp35_indexed_file_allocation.c`](programs/exp35_indexed_file_allocation.c) | [View Output](images/exp35_output.png) | Live Verified |
+| **36** | CO4 | Linked File Allocation Strategy | [`exp36_linked_file_allocation.c`](programs/exp36_linked_file_allocation.c) | [View Output](images/exp36_output.png) | Live Verified |
+| **37** | CO4 | First Come First Served (FCFS) Disk Scheduling Algorithm | [`exp37_fcfs_disk_scheduling.c`](programs/exp37_fcfs_disk_scheduling.c) | [View Output](images/exp37_output.png) | Live Verified |
+| **38** | CO4 | SCAN (Elevator) Disk Scheduling Algorithm | [`exp38_scan_disk_scheduling.c`](programs/exp38_scan_disk_scheduling.c) | [View Output](images/exp38_output.png) | Live Verified |
+| **39** | CO4 | C-SCAN (Circular SCAN) Disk Scheduling Algorithm | [`exp39_cscan_disk_scheduling.c`](programs/exp39_cscan_disk_scheduling.c) | [View Output](images/exp39_output.png) | Live Verified |
+| **40** | CO4 | Linux File Access Permissions and User Types | [`exp40_linux_file_permissions.c`](programs/exp40_linux_file_permissions.c) | [View Output](images/exp40_output.png) | POSIX Compiled |
 
 ---
 
-## 🧪 Experiment 3: Buffer Management Using FIFO Page Replacement
+## Supplemental Files
 
-### Aim
-To simulate buffer and page-frame management using the First-In, First-Out (FIFO) page replacement algorithm and evaluate total page hits and page faults.
-
-### Concepts
-- **Page Fault:** Occurs when a referenced page is not currently present in any memory frame.
-- **Page Hit:** Occurs when the referenced page is already loaded into one of the memory frames.
-- **FIFO Strategy:** Replaces the page that was brought into memory earliest (oldest).
-
-### Reference String & Parameters
-- Reference string: `1, 2, 3, 2, 1, 4, 2, 5, 1`
-- Number of frames: `3`
-
-### Procedure
-1. Initialize three page frames with empty indicator `-1`.
-2. Iterate through each page number in the reference string.
-3. Check if the page is currently in any of the 3 frames:
-   - If present: increment `hits`.
-   - If absent: increment `faults`, place page into frame at index `next`, and update `next = (next + 1) % 3`.
-4. Print frame status after each step and display total hits and faults.
-
-### Source Code ([`Exp3_FIFO_Page_Replacement.c`](Exp3_FIFO_Page_Replacement.c))
-```c
-#include <stdio.h>
-
-int main(void) {
-    int pages[] = {1, 2, 3, 2, 1, 4, 2, 5, 1};
-    int n = sizeof(pages) / sizeof(pages[0]);
-    int frames[3] = {-1, -1, -1};
-    int next = 0, hits = 0, faults = 0;
-
-    for (int i = 0; i < n; i++) {
-        int found = 0;
-        for (int j = 0; j < 3; j++) {
-            if (frames[j] == pages[i]) {
-                found = 1;
-                break;
-            }
-        }
-        if (found) {
-            hits++;
-        } else {
-            frames[next] = pages[i];
-            next = (next + 1) % 3;
-            faults++;
-        }
-        printf("Page %d: ", pages[i]);
-        for (int j = 0; j < 3; j++) {
-            if (frames[j] == -1) printf("- ");
-            else printf("%d ", frames[j]);
-        }
-        printf("\n");
-    }
-    printf("Total page hits: %d\n", hits);
-    printf("Total page faults: %d\n", faults);
-    return 0;
-}
-```
-
-### Execution & Output
-```bash
-gcc Exp3_FIFO_Page_Replacement.c -o Exp3_FIFO_Page_Replacement
-./Exp3_FIFO_Page_Replacement
-```
-```text
-Page 1: 1 - - 
-Page 2: 1 2 - 
-Page 3: 1 2 3 
-Page 2: 1 2 3 
-Page 1: 1 2 3 
-Page 4: 4 2 3 
-Page 2: 4 2 3 
-Page 5: 4 5 3 
-Page 1: 4 5 1 
-Total page hits: 2
-Total page faults: 7
-```
-
-![Figure 3: Illustrative output panel for FIFO page replacement](images/exp3_output.png)
-*Figure 3. Illustrative output panel for FIFO page replacement.*
-
-### Result
-The FIFO page replacement simulation tracked page hits and page faults accurately: **7 faults** and **2 hits** for 9 requests across 3 frames.
+- [`MultithreadDemo.java`](MultithreadDemo.java) — Supplemental Java `Thread` class multithreading demonstration (verified with `javac` & `java`).
+- [`programs/Makefile`](programs/Makefile) — Automated build target for all 40 C lab programs.
+- [`CSA04 OS LAB MANUAL.pdf`](CSA04%20OS%20LAB%20MANUAL.pdf) — Official SIMATS CSA04 Operating Systems Lab Manual reference.
 
 ---
 
-## 🧪 Experiment 4: Java Multithreading Using the Thread Class
+## Detailed Experiments Overview (01 to 40)
 
-### Aim
-To implement multithreading in Java by creating and executing two concurrent threads using the `Thread` class.
+### Experiment 01 (CO1): Process Creation, Process ID, and Parent Process ID
+- **Aim:** To write a C program that creates a new child process using the fork() system call and displays the Process ID (PID) and Parent Process ID (PPID) of both the parent and child processes using getpid() and getppid().
+- **Source Code:** [`programs/exp01_process_creation_pid.c`](programs/exp01_process_creation_pid.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra exp01_process_creation_pid.c -o exp01 && ./exp01`
+- **Result:** Thus, a new child process was created using fork(), and both the current Process ID and Parent Process ID were retrieved and displayed successfully using getpid() and getppid().
 
-### Concepts
-- Extending `java.lang.Thread` and overriding `run()`.
-- Thread lifecycle and state management.
-- Concurrent execution managed by the JVM and underlying OS thread scheduler.
+![Experiment 01 Output](images/exp01_output.png)
 
-### Procedure
-1. Define a class `MyThread` that extends `Thread` and overrides `run()`.
-2. Inside `run()`, iterate from 1 to 5 and print the thread name and current iteration index.
-3. In `MultithreadDemo.main()`, instantiate two `MyThread` objects (`t1` and `t2`).
-4. Set custom names using `setName("Thread 1")` and `setName("Thread 2")`.
-5. Call `.start()` on both threads to initiate concurrent execution.
+### Experiment 02 (CO1): Copy File Contents Using POSIX System Calls
+- **Aim:** To write a C program that copies the contents of a source file to a destination file using the low-level POSIX system calls open(), read(), write(), and close().
+- **Source Code:** [`programs/exp02_file_copy_syscalls.c`](programs/exp02_file_copy_syscalls.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra exp02_file_copy_syscalls.c -o exp02 && ./exp02`
+- **Result:** Thus, the C program to copy the contents of one file into another using POSIX system calls open(), read(), write(), and close() was implemented and verified successfully.
 
-### Source Code ([`MultithreadDemo.java`](MultithreadDemo.java))
-```java
-class MyThread extends Thread {
-    public void run() {
-        for (int i = 1; i <= 5; i++) {
-            System.out.println(Thread.currentThread().getName() + ": " + i);
-        }
-    }
-}
+![Experiment 02 Output](images/exp02_output.png)
 
-public class MultithreadDemo {
-    public static void main(String[] args) {
-        MyThread t1 = new MyThread();
-        MyThread t2 = new MyThread();
-        t1.setName("Thread 1");
-        t2.setName("Thread 2");
-        t1.start();
-        t2.start();
-    }
-}
-```
+### Experiment 03 (CO2): First Come First Served (FCFS) CPU Scheduling
+- **Aim:** To write a C program to simulate First Come First Served (FCFS) CPU scheduling assuming all processes arrive at time 0 with no I/O waits, and compute Waiting Time and Turnaround Time.
+- **Source Code:** [`programs/exp03_fcfs_scheduling.c`](programs/exp03_fcfs_scheduling.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra exp03_fcfs_scheduling.c -o exp03 && ./exp03`
+- **Result:** Thus, the First Come First Served (FCFS) CPU scheduling algorithm was implemented in C and verified for waiting time and turnaround time calculations.
 
-### Compilation & Execution
-```bash
-javac MultithreadDemo.java
-java MultithreadDemo
-```
+![Experiment 03 Output](images/exp03_output.png)
 
-### Sample Output
-```text
-Thread 1: 1
-Thread 2: 1
-Thread 1: 2
-Thread 2: 2
-Thread 1: 3
-Thread 2: 3
-Thread 1: 4
-Thread 2: 4
-Thread 1: 5
-Thread 2: 5
-```
-*(Interleaving order varies per run depending on operating system thread scheduling)*
+### Experiment 04 (CO2): Shortest Job First (SJF) CPU Scheduling
+- **Aim:** To write a C program to implement Shortest Job First (SJF) CPU scheduling that selects the waiting process with the smallest burst time to execute next.
+- **Source Code:** [`programs/exp04_sjf_scheduling.c`](programs/exp04_sjf_scheduling.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra exp04_sjf_scheduling.c -o exp04 && ./exp04`
+- **Result:** Thus, the Shortest Job First (SJF) scheduling program was implemented in C, executing processes in ascending order of burst time and minimizing average waiting time.
 
-![Figure 4: Illustrative output panel for Experiment 4](images/exp4_output.png)
-*Figure 4. Illustrative output panel for Experiment 4.*
+![Experiment 04 Output](images/exp04_output.png)
 
-### Result
-Multithreading was successfully demonstrated using Java's `Thread` class and concurrent scheduling.
+### Experiment 05 (CO2): Non-Preemptive Priority CPU Scheduling
+- **Aim:** To write a C program to implement Non-Preemptive Priority CPU Scheduling that selects the waiting process with the highest priority (lower priority number indicates higher priority).
+- **Source Code:** [`programs/exp05_priority_nonpreemptive.c`](programs/exp05_priority_nonpreemptive.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra exp05_priority_nonpreemptive.c -o exp05 && ./exp05`
+- **Result:** Thus, the Non-Preemptive Priority CPU scheduling algorithm was implemented in C and verified for accurate waiting time and turnaround time computation.
 
----
+![Experiment 05 Output](images/exp05_output.png)
 
-## 🧪 Experiment 5: CPU Scheduling Algorithms
+### Experiment 06 (CO2): Preemptive Priority CPU Scheduling Algorithm
+- **Aim:** To write a C program to implement the Preemptive Priority CPU scheduling algorithm where a newly arriving process with higher priority preempts the currently running process.
+- **Source Code:** [`programs/exp06_priority_preemptive.c`](programs/exp06_priority_preemptive.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra exp06_priority_preemptive.c -o exp06 && ./exp06`
+- **Result:** Thus, the Preemptive Priority CPU scheduling algorithm was implemented in C, accurately handling dynamic preemption upon higher-priority arrivals.
 
-### Aim
-To implement four fundamental CPU scheduling algorithms in C and evaluate their performance in terms of Waiting Time (WT), Turnaround Time (TAT), and average metrics:
-1. **First-Come, First-Served (FCFS)**
-2. **Shortest Job First (SJF - Non-Preemptive)**
-3. **Round Robin (RR)** with time quantum $q = 2$
-4. **Priority Scheduling (Non-Preemptive)** *(lower numeric value = higher priority)*
+![Experiment 06 Output](images/exp06_output.png)
 
-### Key Formulas
-$$\text{Turnaround Time (TAT)} = \text{Completion Time} - \text{Arrival Time}$$
-$$\text{Waiting Time (WT)} = \text{Turnaround Time} - \text{Burst Time}$$
-$$\text{Average Waiting Time} = \frac{1}{n} \sum_{i=1}^{n} \text{WT}_i$$
-$$\text{Average Turnaround Time} = \frac{1}{n} \sum_{i=1}^{n} \text{TAT}_i$$
+### Experiment 07 (CO2): Non-Preemptive SJF Scheduling with Arrival Times
+- **Aim:** To write a C program to implement the Non-Preemptive Shortest Job First (SJF) scheduling algorithm considering process arrival times and idle CPU intervals.
+- **Source Code:** [`programs/exp07_sjf_nonpreemptive_arrival.c`](programs/exp07_sjf_nonpreemptive_arrival.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra exp07_sjf_nonpreemptive_arrival.c -o exp07 && ./exp07`
+- **Result:** Thus, the Non-Preemptive SJF scheduling algorithm with arrival times was implemented and executed accurately without negative waiting times.
 
-### Source Code ([`Exp5_CPU_Scheduling.c`](Exp5_CPU_Scheduling.c))
-```c
-#include <stdio.h>
-#define MAX 20
+![Experiment 07 Output](images/exp07_output.png)
 
-void show(const char *name, int n, int bt[], int wt[], int tat[]) {
-    float awt = 0, atat = 0;
-    printf("\n%s\n", name);
-    printf("P\tBT\tWT\tTAT\n");
-    for (int i = 0; i < n; i++) {
-        printf("P%d\t%d\t%d\t%d\n", i + 1, bt[i], wt[i], tat[i]);
-        awt += wt[i];
-        atat += tat[i];
-    }
-    printf("Average waiting time: %.2f\n", awt / n);
-    printf("Average turnaround time: %.2f\n", atat / n);
-}
+### Experiment 08 (CO2): Round Robin (RR) CPU Scheduling Algorithm
+- **Aim:** To write a C program to simulate the Round Robin (RR) CPU scheduling algorithm using a circular ready queue and fixed time quantum.
+- **Source Code:** [`programs/exp08_round_robin_scheduling.c`](programs/exp08_round_robin_scheduling.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra exp08_round_robin_scheduling.c -o exp08 && ./exp08`
+- **Result:** Thus, the Round Robin CPU scheduling algorithm was simulated cleanly in C using a FIFO ready queue and verified for accurate TAT and WT metrics.
 
-int main(void) {
-    int n, bt[MAX], wt[MAX], tat[MAX], rem[MAX], pr[MAX], order[MAX];
-    int quantum = 2;
+![Experiment 08 Output](images/exp08_output.png)
 
-    printf("Enter number of processes (1-%d): ", MAX);
-    if (scanf("%d", &n) != 1 || n < 1 || n > MAX) return 1;
+### Experiment 09 (CO3): Inter-Process Communication Using Shared Memory
+- **Aim:** To write a C program illustrating Inter-Process Communication (IPC) between a parent and child process using System V Shared Memory (shmget, shmat, shmdt, shmctl).
+- **Source Code:** [`programs/exp09_ipc_shared_memory.c`](programs/exp09_ipc_shared_memory.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra exp09_ipc_shared_memory.c -o exp09 && ./exp09`
+- **Result:** Thus, Inter-Process Communication using System V shared memory (shmget, shmat, shmdt, shmctl) was implemented and demonstrated cleanly.
 
-    for (int i = 0; i < n; i++) {
-        printf("Burst time for P%d: ", i + 1);
-        if (scanf("%d", &bt[i]) != 1 || bt[i] < 1) return 1;
-        order[i] = i;
-        rem[i] = bt[i];
-    }
+![Experiment 09 Output](images/exp09_output.png)
 
-    /* FCFS */
-    wt[0] = 0;
-    for (int i = 1; i < n; i++) wt[i] = wt[i-1] + bt[i-1];
-    for (int i = 0; i < n; i++) tat[i] = wt[i] + bt[i];
-    show("FCFS", n, bt, wt, tat);
+### Experiment 10 (CO3): Inter-Process Communication Using Message Queue
+- **Aim:** To write a C program demonstrating Inter-Process Communication (IPC) using System V Message Queues (msgget, msgsnd, msgrcv, msgctl).
+- **Source Code:** [`programs/exp10_ipc_message_queue.c`](programs/exp10_ipc_message_queue.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra exp10_ipc_message_queue.c -o exp10 && ./exp10`
+- **Result:** Thus, Inter-Process Communication using System V Message Queues (msgget, msgsnd, msgrcv, msgctl) was implemented and demonstrated successfully.
 
-    /* Non-preemptive SJF */
-    for (int i = 0; i < n; i++) order[i] = i;
-    for (int i = 0; i < n-1; i++)
-        for (int j = i+1; j < n; j++)
-            if (bt[order[j]] < bt[order[i]]) {
-                int tmp = order[i]; order[i] = order[j]; order[j] = tmp;
-            }
-    int elapsed = 0;
-    for (int k = 0; k < n; k++) {
-        int p = order[k];
-        wt[p] = elapsed;
-        tat[p] = wt[p] + bt[p];
-        elapsed += bt[p];
-    }
-    show("SJF (non-preemptive)", n, bt, wt, tat);
+![Experiment 10 Output](images/exp10_output.png)
 
-    /* Round Robin with quantum = 2 */
-    for (int i = 0; i < n; i++) rem[i] = bt[i], wt[i] = 0;
-    int time = 0, done;
-    do {
-        done = 1;
-        for (int i = 0; i < n; i++) {
-            if (rem[i] > 0) {
-                done = 0;
-                int run = rem[i] < quantum ? rem[i] : quantum;
-                time += run;
-                rem[i] -= run;
-                if (rem[i] == 0) tat[i] = time;
-            }
-        }
-    } while (!done);
-    for (int i = 0; i < n; i++) wt[i] = tat[i] - bt[i];
-    show("Round Robin (q = 2)", n, bt, wt, tat);
+### Experiment 11 (CO3): Multithreading in C Using POSIX Threads
+- **Aim:** To write a C program illustrating concurrent multithreading using the POSIX Threads (pthread) library.
+- **Source Code:** [`programs/exp11_multithreading_pthread.c`](programs/exp11_multithreading_pthread.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra -pthread exp11_multithreading_pthread.c -o exp11 && ./exp11`
+- **Result:** Thus, multithreading in C was successfully implemented using POSIX threads (pthread_create and pthread_join).
 
-    /* Non-preemptive Priority */
-    for (int i = 0; i < n; i++) {
-        printf("Priority for P%d (lower number = higher priority): ", i + 1);
-        if (scanf("%d", &pr[i]) != 1) return 1;
-        order[i] = i;
-    }
-    for (int i = 0; i < n-1; i++)
-        for (int j = i+1; j < n; j++)
-            if (pr[order[j]] < pr[order[i]]) {
-                int tmp = order[i]; order[i] = order[j]; order[j] = tmp;
-            }
-    elapsed = 0;
-    for (int k = 0; k < n; k++) {
-        int p = order[k];
-        wt[p] = elapsed;
-        tat[p] = wt[p] + bt[p];
-        elapsed += bt[p];
-    }
-    show("Priority (non-preemptive)", n, bt, wt, tat);
+![Experiment 11 Output](images/exp11_output.png)
 
-    return 0;
-}
-```
+### Experiment 12 (CO3): Dining-Philosophers Problem Simulation
+- **Aim:** To design a deadlock-free C program simulating the classical Dining-Philosophers synchronization problem using POSIX mutexes and a room semaphore.
+- **Source Code:** [`programs/exp12_dining_philosophers.c`](programs/exp12_dining_philosophers.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra -pthread exp12_dining_philosophers.c -o exp12 && ./exp12`
+- **Result:** Thus, the Dining-Philosophers problem was simulated in C using mutexes and a semaphore-based deadlock avoidance strategy.
 
-### Compilation & Execution
-```bash
-gcc Exp5_CPU_Scheduling.c -o Exp5_CPU_Scheduling
-./Exp5_CPU_Scheduling
-```
+![Experiment 12 Output](images/exp12_output.png)
 
-![Figure 5: Illustrative output panel for CPU Scheduling Algorithms](images/exp5_output.png)
-*Figure 5. Illustrative output panel for Experiment 5.*
+### Experiment 13 (CO3): Memory Allocation Strategies (First Fit, Best Fit, Worst Fit)
+- **Aim:** To write a C program implementing and comparing the three contiguous memory allocation strategies: First Fit, Best Fit, and Worst Fit.
+- **Source Code:** [`programs/exp13_memory_allocation_strategies.c`](programs/exp13_memory_allocation_strategies.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra exp13_memory_allocation_strategies.c -o exp13 && ./exp13`
+- **Result:** Thus, First Fit, Best Fit, and Worst Fit memory allocation strategies were implemented and compared on identical memory partitions.
 
-### Result
-The four scheduling algorithms (FCFS, SJF, Round Robin, and Priority Scheduling) were successfully implemented, executed, and compared for turnaround time and waiting time.
+![Experiment 13 Output](images/exp13_output.png)
 
----
+### Experiment 14 (CO3): Single-Level Directory File Organization
+- **Aim:** To write a menu-driven C program to organize files under a Single-Level Directory structure supporting file creation, search, deletion, and listing.
+- **Source Code:** [`programs/exp14_single_level_directory.c`](programs/exp14_single_level_directory.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra exp14_single_level_directory.c -o exp14 && ./exp14`
+- **Result:** Thus, a Single-Level Directory file organization system supporting create, search, delete, and display operations was implemented and tested in C.
 
-## 📌 General Notes
-1. The process-ID program and file-copy program utilize POSIX system calls (`unistd.h`, `fcntl.h`) and are intended to run on Unix/Linux environments or Windows WSL.
-2. The file-copy experiment requires a `source.txt` file in the working directory before running.
-3. The Java program must be saved as `MultithreadDemo.java` matching its public class name.
+![Experiment 14 Output](images/exp14_output.png)
+
+### Experiment 15 (CO3): Two-Level Directory File Organization
+- **Aim:** To write a C program simulating a Two-Level Directory structure consisting of a Master File Directory (MFD) and separate User File Directories (UFDs).
+- **Source Code:** [`programs/exp15_two_level_directory.c`](programs/exp15_two_level_directory.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra exp15_two_level_directory.c -o exp15 && ./exp15`
+- **Result:** Thus, a Two-Level Directory hierarchy allowing identical filenames across distinct user directories was implemented and verified in C.
+
+![Experiment 15 Output](images/exp15_output.png)
+
+### Experiment 16 (CO3): Random Access File for Employee Details
+- **Aim:** To develop a C program that stores, retrieves, and updates employee records directly in a binary random-access file using fseek(), ftell(), fread(), and fwrite().
+- **Source Code:** [`programs/exp16_random_access_employee.c`](programs/exp16_random_access_employee.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra exp16_random_access_employee.c -o exp16 && ./exp16`
+- **Result:** Thus, direct random-access storage, retrieval, and update of employee records using fseek(), fread(), and fwrite() was implemented successfully.
+
+![Experiment 16 Output](images/exp16_output.png)
+
+### Experiment 17 (CO2): Deadlock Avoidance Using Banker's Algorithm
+- **Aim:** To write a C program simulating Banker's Algorithm for deadlock avoidance, verifying system safety and evaluating dynamic resource requests.
+- **Source Code:** [`programs/exp17_bankers_algorithm.c`](programs/exp17_bankers_algorithm.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra exp17_bankers_algorithm.c -o exp17 && ./exp17`
+- **Result:** Thus, Banker's deadlock-avoidance algorithm was implemented in C, computing safe sequences and validating resource requests safely.
+
+![Experiment 17 Output](images/exp17_output.png)
+
+### Experiment 18 (CO2): Producer-Consumer Problem Using Semaphores
+- **Aim:** To write a C program solving the Bounded-Buffer Producer-Consumer synchronization problem using POSIX counting semaphores and a mutex semaphore.
+- **Source Code:** [`programs/exp18_producer_consumer_semaphores.c`](programs/exp18_producer_consumer_semaphores.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra -pthread exp18_producer_consumer_semaphores.c -o exp18 && ./exp18`
+- **Result:** Thus, the Producer-Consumer problem was implemented cleanly in C using POSIX semaphores to guarantee bounded-buffer safety and mutual exclusion.
+
+![Experiment 18 Output](images/exp18_output.png)
+
+### Experiment 19 (CO2): Process/Thread Synchronization Using Mutex Locks
+- **Aim:** To write a C program demonstrating critical-section synchronization across concurrent threads using POSIX mutex locks (pthread_mutex_lock / pthread_mutex_unlock).
+- **Source Code:** [`programs/exp19_process_sync_mutex.c`](programs/exp19_process_sync_mutex.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra -pthread exp19_process_sync_mutex.c -o exp19 && ./exp19`
+- **Result:** Thus, mutex-based synchronization prevented race conditions on the shared counter and guaranteed the exact final value of 2000000.
+
+![Experiment 19 Output](images/exp19_output.png)
+
+### Experiment 20 (CO2): Reader-Writer Problem Using Semaphores
+- **Aim:** To write a C program simulating the classical Reader-Writer synchronization problem using POSIX semaphores, permitting concurrent reads while ensuring exclusive writes.
+- **Source Code:** [`programs/exp20_reader_writer_semaphores.c`](programs/exp20_reader_writer_semaphores.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra -pthread exp20_reader_writer_semaphores.c -o exp20 && ./exp20`
+- **Result:** Thus, the Reader-Writer problem was successfully simulated using POSIX semaphores, guaranteeing safe concurrent reads and mutually exclusive writes.
+
+![Experiment 20 Output](images/exp20_output.png)
+
+### Experiment 21 (CO3): Worst Fit Memory Management Algorithm
+- **Aim:** To write a C program implementing the Worst Fit memory allocation algorithm, assigning each file/process to the largest available free memory block and reporting internal fragmentation.
+- **Source Code:** [`programs/exp21_worst_fit_memory.c`](programs/exp21_worst_fit_memory.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra exp21_worst_fit_memory.c -o exp21 && ./exp21`
+- **Result:** Thus, the Worst Fit memory allocation algorithm was implemented in C, allocating each request to the largest available partition and computing fragmentation.
+
+![Experiment 21 Output](images/exp21_output.png)
+
+### Experiment 22 (CO3): Best Fit Memory Management Algorithm
+- **Aim:** To write a C program implementing the Best Fit memory allocation algorithm over a contiguous memory array supporting allocation, deallocation, and free-block display.
+- **Source Code:** [`programs/exp22_best_fit_memory.c`](programs/exp22_best_fit_memory.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra exp22_best_fit_memory.c -o exp22 && ./exp22`
+- **Result:** Thus, the Best Fit memory allocation algorithm was implemented cleanly in C, selecting the tightest-fitting free hole to minimize wasted space.
+
+![Experiment 22 Output](images/exp22_output.png)
+
+### Experiment 23 (CO3): First Fit Memory Management Algorithm
+- **Aim:** To write a C program implementing the First Fit contiguous memory allocation algorithm, placing each process into the first free hole large enough to accommodate it.
+- **Source Code:** [`programs/exp23_first_fit_memory.c`](programs/exp23_first_fit_memory.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra exp23_first_fit_memory.c -o exp23 && ./exp23`
+- **Result:** Thus, the First Fit memory management algorithm was implemented and verified in C, displaying dynamic free-block transitions accurately.
+
+![Experiment 23 Output](images/exp23_output.png)
+
+### Experiment 24 (CO1): UNIX System Calls for File Management
+- **Aim:** To write a C program demonstrating the lifecycle of UNIX file management system calls: creat(), open(), write(), read(), close(), and unlink().
+- **Source Code:** [`programs/exp24_unix_file_syscalls.c`](programs/exp24_unix_file_syscalls.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra exp24_unix_file_syscalls.c -o exp24 && ./exp24`
+- **Result:** Thus, UNIX file management system calls (creat, open, write, read, close, and unlink) were successfully demonstrated in C.
+
+![Experiment 24 Output](images/exp24_output.png)
+
+### Experiment 25 (CO5): UNIX I/O System Calls (fcntl, lseek, stat, opendir, readdir)
+- **Aim:** To write a C program implementing and demonstrating the UNIX I/O and directory system calls: open(), fcntl(), lseek(), stat(), opendir(), and readdir().
+- **Source Code:** [`programs/exp25_unix_io_syscalls.c`](programs/exp25_unix_io_syscalls.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra exp25_unix_io_syscalls.c -o exp25 && ./exp25`
+- **Result:** Thus, all five UNIX I/O system calls — fcntl(), lseek(), stat(), opendir(), and readdir() — were implemented and demonstrated cleanly.
+
+![Experiment 25 Output](images/exp25_output.png)
+
+### Experiment 26 (CO4): File Management Operations in C
+- **Aim:** To write a C program demonstrating standard C file management operations: creating/writing, appending, reading line-by-line, renaming, and deleting files.
+- **Source Code:** [`programs/exp26_file_management_ops.c`](programs/exp26_file_management_ops.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra exp26_file_management_ops.c -o exp26 && ./exp26`
+- **Result:** Thus, standard C file management operations (create, write, append, read, rename, and delete) were implemented and executed cleanly.
+
+![Experiment 26 Output](images/exp26_output.png)
+
+### Experiment 27 (CO5): Simulation of ls UNIX Command
+- **Aim:** To write a C program simulating the UNIX ls command by listing directory entries along with their file type and byte size using opendir(), readdir(), and stat().
+- **Source Code:** [`programs/exp27_simulate_ls.c`](programs/exp27_simulate_ls.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra exp27_simulate_ls.c -o exp27 && ./exp27 .`
+- **Result:** Thus, the UNIX ls command was accurately simulated in C using opendir(), readdir(), stat(), and closedir().
+
+![Experiment 27 Output](images/exp27_output.png)
+
+### Experiment 28 (CO5): Simulation of GREP UNIX Command
+- **Aim:** To write a C program simulating the UNIX grep command to search a text file for all lines containing a specified substring pattern and print matches with line numbers.
+- **Source Code:** [`programs/exp28_simulate_grep.c`](programs/exp28_simulate_grep.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra exp28_simulate_grep.c -o exp28 && ./exp28 OS sample_grep.txt`
+- **Result:** Thus, the UNIX grep command was simulated in C using fgets() and strstr(), accurately identifying and displaying matching lines.
+
+![Experiment 28 Output](images/exp28_output.png)
+
+### Experiment 29 (CO2): Classical Process Synchronization Problem Simulation
+- **Aim:** To write a menu-driven C program simulating the classical Bounded-Buffer Producer-Consumer synchronization solution using semaphore counters (mutex, full, empty).
+- **Source Code:** [`programs/exp29_classical_sync_problem.c`](programs/exp29_classical_sync_problem.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra exp29_classical_sync_problem.c -o exp29 && ./exp29`
+- **Result:** Thus, the classical Bounded-Buffer Process Synchronization problem was simulated in C using mutex, full, and empty semaphore counters.
+
+![Experiment 29 Output](images/exp29_output.png)
+
+### Experiment 30 (CO2): POSIX Thread Concepts (create, join, equal, exit)
+- **Aim:** To write a C program demonstrating the four fundamental POSIX thread lifecycle operations: pthread_create(), pthread_join(), pthread_equal(), and pthread_exit().
+- **Source Code:** [`programs/exp30_thread_concepts.c`](programs/exp30_thread_concepts.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra -pthread exp30_thread_concepts.c -o exp30 && ./exp30`
+- **Result:** Thus, POSIX thread operations pthread_create(), pthread_join(), pthread_equal(), and pthread_exit() were implemented and demonstrated cleanly.
+
+![Experiment 30 Output](images/exp30_output.png)
+
+### Experiment 31 (CO3): First-In First-Out (FIFO) Page Replacement Technique
+- **Aim:** To write a C program simulating the First-In First-Out (FIFO) page replacement algorithm, showing frame contents after every reference and computing total page hits and page faults.
+- **Source Code:** [`programs/exp31_fifo_paging.c`](programs/exp31_fifo_paging.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra exp31_fifo_paging.c -o exp31 && ./exp31`
+- **Result:** Thus, the First-In First-Out (FIFO) page replacement technique was simulated in C, recording 10 page faults and 3 hits for the reference string.
+
+![Experiment 31 Output](images/exp31_output.png)
+
+### Experiment 32 (CO3): Least Recently Used (LRU) Page Replacement Technique
+- **Aim:** To write a C program simulating the Least Recently Used (LRU) page replacement algorithm by tracking the last access timestamp of each page frame.
+- **Source Code:** [`programs/exp32_lru_paging.c`](programs/exp32_lru_paging.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra exp32_lru_paging.c -o exp32 && ./exp32`
+- **Result:** Thus, the Least Recently Used (LRU) page replacement algorithm was simulated accurately in C, yielding 9 page faults and 4 hits.
+
+![Experiment 32 Output](images/exp32_output.png)
+
+### Experiment 33 (CO3): Optimal Page Replacement Technique
+- **Aim:** To write a C program simulating the Optimal (Belady's) page replacement algorithm, evicting the page that will not be referenced for the longest time in the future.
+- **Source Code:** [`programs/exp33_optimal_paging.c`](programs/exp33_optimal_paging.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra exp33_optimal_paging.c -o exp33 && ./exp33`
+- **Result:** Thus, the Optimal page replacement algorithm was simulated in C, achieving the theoretical minimum of 7 page faults and 6 hits.
+
+![Experiment 33 Output](images/exp33_output.png)
+
+### Experiment 34 (CO4): Sequential File Allocation Strategy
+- **Aim:** To write a C program simulating Sequential File Allocation where records are written contiguously and any requested record is retrieved only by traversing all preceding records sequentially.
+- **Source Code:** [`programs/exp34_sequential_file_allocation.c`](programs/exp34_sequential_file_allocation.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra exp34_sequential_file_allocation.c -o exp34 && ./exp34`
+- **Result:** Thus, the Sequential File Allocation strategy requiring contiguous storage and sequential traversal of prior records was simulated successfully.
+
+![Experiment 34 Output](images/exp34_output.png)
+
+### Experiment 35 (CO4): Indexed File Allocation Strategy
+- **Aim:** To write a C program simulating Indexed File Allocation where an index block stores direct byte-offset pointers to every allocated data block in the file.
+- **Source Code:** [`programs/exp35_indexed_file_allocation.c`](programs/exp35_indexed_file_allocation.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra exp35_indexed_file_allocation.c -o exp35 && ./exp35`
+- **Result:** Thus, Indexed File Allocation providing O(1) direct block access via an index block pointer array was implemented and verified in C.
+
+![Experiment 35 Output](images/exp35_output.png)
+
+### Experiment 36 (CO4): Linked File Allocation Strategy
+- **Aim:** To write a C program simulating Linked File Allocation where each disk block stores a pointer to the next block and the directory maintains pointers to the first and last blocks.
+- **Source Code:** [`programs/exp36_linked_file_allocation.c`](programs/exp36_linked_file_allocation.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra exp36_linked_file_allocation.c -o exp36 && ./exp36`
+- **Result:** Thus, Linked File Allocation with scattered disk blocks and directory first/last pointers was implemented and verified in C.
+
+![Experiment 36 Output](images/exp36_output.png)
+
+### Experiment 37 (CO4): First Come First Served (FCFS) Disk Scheduling Algorithm
+- **Aim:** To write a C program simulating the First Come First Served (FCFS) disk scheduling algorithm and computing head movement sequence, total seek time, and average seek time.
+- **Source Code:** [`programs/exp37_fcfs_disk_scheduling.c`](programs/exp37_fcfs_disk_scheduling.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra exp37_fcfs_disk_scheduling.c -o exp37 && ./exp37`
+- **Result:** Thus, the First Come First Served (FCFS) disk scheduling algorithm was implemented in C and verified for total and average seek times.
+
+![Experiment 37 Output](images/exp37_output.png)
+
+### Experiment 38 (CO4): SCAN (Elevator) Disk Scheduling Algorithm
+- **Aim:** To write a C program simulating the SCAN (Elevator) disk scheduling algorithm, moving toward one end of the disk, servicing requests in order, reversing at the boundary, and computing total seek distance.
+- **Source Code:** [`programs/exp38_scan_disk_scheduling.c`](programs/exp38_scan_disk_scheduling.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra exp38_scan_disk_scheduling.c -o exp38 && ./exp38`
+- **Result:** Thus, the SCAN (Elevator) disk scheduling algorithm was implemented and verified in C with exact head movement and seek-time calculations.
+
+![Experiment 38 Output](images/exp38_output.png)
+
+### Experiment 39 (CO4): C-SCAN (Circular SCAN) Disk Scheduling Algorithm
+- **Aim:** To write a C program simulating the C-SCAN (Circular SCAN) disk scheduling algorithm, servicing tracks uniformly in one direction and wrapping circularly from the upper boundary back to track 0.
+- **Source Code:** [`programs/exp39_cscan_disk_scheduling.c`](programs/exp39_cscan_disk_scheduling.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra exp39_cscan_disk_scheduling.c -o exp39 && ./exp39`
+- **Result:** Thus, the C-SCAN (Circular SCAN) disk scheduling algorithm was implemented and verified in C, providing uniform wait times across disk cylinders.
+
+![Experiment 39 Output](images/exp39_output.png)
+
+### Experiment 40 (CO4): Linux File Access Permissions and User Types
+- **Aim:** To write a C program illustrating Linux file access permissions (Read, Write, Execute) across the three user categories (Owner, Group, Others) using stat() and chmod().
+- **Source Code:** [`programs/exp40_linux_file_permissions.c`](programs/exp40_linux_file_permissions.c)
+- **Compile & Run:** `gcc -std=c11 -Wall -Wextra exp40_linux_file_permissions.c -o exp40 && ./exp40`
+- **Result:** Thus, Linux file access permissions (r, w, x for Owner, Group, Others) and chmod()/stat() system calls were illustrated successfully.
+
+![Experiment 40 Output](images/exp40_output.png)
